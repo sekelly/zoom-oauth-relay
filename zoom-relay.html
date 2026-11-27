@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Returning to Zoom Recordings &amp; Docs…</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; color: #1d1f24; background: #f5f6f8; }
+    .box { background: #fff; border: 1px solid #e3e6eb; border-radius: 10px; padding: 24px 28px; max-width: 520px; }
+    .err { color: #c62828; }
+    code { background: #eef2ff; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="box" id="box">Returning you to the app…</div>
+  <script>
+    /*
+     * OAuth redirect relay for local development.
+     * Zoom Marketplace only accepts public HTTPS redirect URLs, so Zoom redirects here and this page
+     * forwards ?code=…&state=… to the app's /oauth/callback on your own machine.
+     *
+     * Host this one file on any static HTTPS site (GitHub Pages, Netlify, S3+CloudFront, an internal
+     * site) and put its exact URL in BOTH the Marketplace redirect/allow list AND ZOOM_CALLBACK_URI.
+     *
+     * The target origin comes from the `state` value the app generated (<random>.<base64url(origin)>).
+     * Only loopback origins are accepted, so this page can't be used to send codes anywhere else.
+     */
+    (function () {
+      var ALLOWED = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
+      var FALLBACK_ORIGIN = 'http://localhost:3000';
+      var box = document.getElementById('box');
+      function fail(msg) { box.innerHTML = '<p class="err"><strong>Sign-in could not continue.</strong></p><p>' + msg + '</p>'; }
+
+      var params = new URLSearchParams(location.search);
+      var state = params.get('state') || '';
+      var origin = FALLBACK_ORIGIN;
+      var dot = state.lastIndexOf('.');
+      if (dot > 0) {
+        try {
+          var b64 = state.slice(dot + 1).replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          origin = atob(b64);
+        } catch (e) { return fail('The sign-in state was malformed. Start sign-in again from the app.'); }
+      }
+      if (!ALLOWED.test(origin)) {
+        return fail('Refusing to forward to <code>' + origin.replace(/[<>&"]/g, '') + '</code>. Only local addresses are allowed.');
+      }
+      if (!params.get('code') && !params.get('error')) {
+        return fail('No authorization code was received. Start sign-in again from the app.');
+      }
+      // Replace so the code isn't left in this page's history entry.
+      location.replace(origin + '/oauth/callback' + location.search);
+    })();
+  </script>
+  <noscript>JavaScript is required to return to the app.</noscript>
+</body>
+</html>
